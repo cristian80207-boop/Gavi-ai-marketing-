@@ -1,0 +1,600 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated operator profile for Gavi AI Marketing.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "defaultWorkspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "defaultWorkspaceId", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Gavi AI Marketing LLC autonomous marketing workspace owned by an operator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "parentCompany": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "autopilotEnabled": {
+          "type": "boolean"
+        },
+        "dailyBriefTime": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "creditsRemaining": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "companyName",
+        "parentCompany",
+        "autopilotEnabled",
+        "dailyBriefTime",
+        "creditsRemaining",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KnowledgeFile": {
+      "title": "KnowledgeFile",
+      "description": "System of record brand rule file (e.g., /voice, /offer, /rules, /audience).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "enum": [
+            "voice",
+            "offer",
+            "rules",
+            "audience",
+            "content",
+            "channels",
+            "compliance",
+            "reporting"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "workspaceId", "slug", "title", "content", "createdAt", "updatedAt"]
+    },
+    "AgentRun": {
+      "title": "AgentRun",
+      "description": "Execution trace for one of the 7 autonomous marketing pods.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "podId": {
+          "type": "string",
+          "enum": [
+            "research",
+            "creative",
+            "distribution",
+            "email",
+            "leads",
+            "search",
+            "analytics"
+          ]
+        },
+        "podName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "needs_review", "failed"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "deliverablesCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "podId",
+        "podName",
+        "agentName",
+        "objective",
+        "status",
+        "summary",
+        "deliverablesCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Deliverable": {
+      "title": "Deliverable",
+      "description": "Autonomous marketing output generated by a pod agent.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "podId": {
+          "type": "string",
+          "enum": [
+            "research",
+            "creative",
+            "distribution",
+            "email",
+            "leads",
+            "search",
+            "analytics"
+          ]
+        },
+        "agentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "TikTok",
+            "YouTube",
+            "Instagram",
+            "LinkedIn",
+            "Email",
+            "Website",
+            "Search"
+          ]
+        },
+        "format": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "cta": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "pending_approval", "scheduled", "published", "rejected"]
+        },
+        "scheduledFor": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "podId",
+        "agentName",
+        "channel",
+        "format",
+        "title",
+        "body",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Interruption": {
+      "title": "Interruption",
+      "description": "Human-in-the-loop escalation item in the Approval Desk.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "triggerType": {
+          "type": "string",
+          "enum": [
+            "customer_wants_person",
+            "angry_comment",
+            "risky_claim",
+            "post_viral",
+            "hot_lead",
+            "unlicensed_music",
+            "unsubscribe_spike",
+            "credits_low"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "sourceChannel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "resolved", "dismissed"]
+        },
+        "aiDraftResolution": {
+          "type": "string",
+          "maxLength": 6000
+        },
+        "resolutionNote": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "triggerType",
+        "title",
+        "context",
+        "sourceChannel",
+        "severity",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Captured and AI-scored prospect in the Leads & Booking pipeline.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "company": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "contactHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "sourceChannel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "intentSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "score": {
+          "type": "number"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["hot", "warm", "nurture"]
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "captured",
+            "scored",
+            "call_booked",
+            "payment_sent",
+            "closed_won",
+            "unsubscribed"
+          ]
+        },
+        "dealValue": {
+          "type": "number"
+        },
+        "aiQualificationNote": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "nextAction": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "name",
+        "company",
+        "contactHandle",
+        "sourceChannel",
+        "intentSummary",
+        "score",
+        "tier",
+        "stage",
+        "dealValue",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MorningBrief": {
+      "title": "MorningBrief",
+      "description": "Daily autonomous marketing executive summary (morning-brief.md).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "postsWritten": {
+          "type": "number"
+        },
+        "videosPosted": {
+          "type": "number"
+        },
+        "commentsReplied": {
+          "type": "number"
+        },
+        "callsBooked": {
+          "type": "number"
+        },
+        "waitingOnYou": {
+          "type": "number"
+        },
+        "markdownContent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "dateKey",
+        "postsWritten",
+        "videosPosted",
+        "commentsReplied",
+        "callsBooked",
+        "waitingOnYou",
+        "markdownContent",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Operator user profile isolated strictly to the authenticated owner."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Gavi AI Marketing LLC workspace configuration owned by an operator."
+    },
+    "/workspaces/{workspaceId}/knowledgeFiles/{fileId}": {
+      "schema": { "$ref": "#/entities/KnowledgeFile" },
+      "description": "Brand rules and system-of-record knowledge files."
+    },
+    "/workspaces/{workspaceId}/agentRuns/{runId}": {
+      "schema": { "$ref": "#/entities/AgentRun" },
+      "description": "Autonomous pod execution logs."
+    },
+    "/workspaces/{workspaceId}/deliverables/{deliverableId}": {
+      "schema": { "$ref": "#/entities/Deliverable" },
+      "description": "Generated marketing deliverables across channels."
+    },
+    "/workspaces/{workspaceId}/interruptions/{interruptionId}": {
+      "schema": { "$ref": "#/entities/Interruption" },
+      "description": "Human-in-the-loop interruptions requiring approval or action."
+    },
+    "/workspaces/{workspaceId}/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Captured and AI-scored leads in the booking and payment pipeline."
+    },
+    "/workspaces/{workspaceId}/morningBriefs/{briefId}": {
+      "schema": { "$ref": "#/entities/MorningBrief" },
+      "description": "Daily morning-brief.md summaries."
+    }
+  }
+}

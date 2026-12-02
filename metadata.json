@@ -1,0 +1,6 @@
+{
+  "name": "Gavi AI Marketing",
+  "description": "Autonomous AI marketing command center for Gavi AI Marketing LLC, a subsidiary of Rollero Assets. Orchestrates 7 specialized marketing agent pods across research, creative studio, distribution, email nurture, lead booking, SEO, and analytics on Firebase and Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
