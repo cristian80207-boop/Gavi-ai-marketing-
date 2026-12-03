@@ -22,7 +22,7 @@ export const LandingGate: React.FC<LandingGateProps> = ({
             href="#top"
             className="text-lg font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
-            Gavi AI Marketing
+            Gavi AI Marketing <span className="text-xs font-mono text-blue-700 ml-1">v2.0</span>
           </a>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
@@ -42,13 +42,13 @@ export const LandingGate: React.FC<LandingGateProps> = ({
               href="#interruptions"
               className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
-              Approval Desk
+              HITL Gates
             </a>
             <a
               href="#brief"
               className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
-              Morning Brief
+              Telemetry
             </a>
           </nav>
 
@@ -76,13 +76,13 @@ export const LandingGate: React.FC<LandingGateProps> = ({
                   Gavi AI Marketing LLC · A Subsidiary of Rollero Assets
                 </p>
                 <h1 className="text-4xl lg:text-[44px] font-semibold tracking-tight text-slate-900 leading-[1.12] [text-wrap:balance]">
-                  Autonomous marketing operations across seven specialized agent pods.
+                  Human-governed market intelligence and multi-channel GTM orchestration.
                 </h1>
                 <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
-                  Define your brand rules once in the System of Record. Gavi AI Marketing
-                  orchestrates 35 specialized agents across research, creative studio,
-                  multi-channel distribution, email nurture, lead scoring, SEO, and
-                  revenue attribution—pausing only when human judgment is required.
+                  Built for B2B SaaS growth teams, Etsy &amp; Shopify stores, and local service operators.
+                  Version 2.0 pairs competitive Quadrant/Radar telemetry and a 4.35x ROAS command center
+                  with mandatory HITL approval gates, encrypted channel key vaulting, playable rich media
+                  previews, and regional newspaper &amp; TV outreach.
                 </p>
               </div>
 
@@ -99,16 +99,16 @@ export const LandingGate: React.FC<LandingGateProps> = ({
                   disabled={signingIn}
                   className="px-6 py-3 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap inline-flex items-center gap-2 cursor-pointer"
                 >
-                  <span>{signingIn ? 'Connecting Workspace...' : 'Open Command Center'}</span>
+                  <span>{signingIn ? 'Connecting Workspace...' : 'Open Intelligence Dashboard'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <span className="text-sm text-slate-500">
-                  Firebase Auth · Firestore Persistence · Gemini Execution
+                  Multi-Tenant Firebase · AES-256-GCM Vault · Gemini Execution
                 </span>
               </div>
             </div>
 
-            {/* Morning Brief Terminal Preview */}
+            {/* Telemetry Terminal Preview */}
             <div
               id="brief"
               className="lg:col-span-5 bg-slate-900 text-slate-100 rounded-xl border border-slate-800 p-6 flex flex-col justify-between"
@@ -117,33 +117,35 @@ export const LandingGate: React.FC<LandingGateProps> = ({
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
                     <Terminal className="w-4 h-4 text-slate-400" />
-                    <span>morning-brief.md · 07:00 PT</span>
+                    <span>telemetry-v2.log · 07:00 PT</span>
                   </div>
                   <span className="text-xs font-mono text-slate-400">Rollero Assets</span>
                 </div>
 
                 <div className="font-mono text-sm space-y-2.5 pt-2">
-                  <div className="text-emerald-400">$ marketing status --today</div>
+                  <div className="text-emerald-400">$ gavi dashboard --roas-benchmark</div>
                   <div className="grid grid-cols-2 gap-y-2 pt-2 text-slate-300">
-                    <span>posts written</span>
-                    <span className="text-right tabular-nums text-white font-medium">14</span>
-                    <span>videos posted</span>
-                    <span className="text-right tabular-nums text-white font-medium">7</span>
-                    <span>comments replied</span>
-                    <span className="text-right tabular-nums text-white font-medium">312</span>
-                    <span>calls booked</span>
-                    <span className="text-right tabular-nums text-white font-medium">9</span>
-                    <span className="text-amber-400">waiting on you</span>
+                    <span>blended roas</span>
+                    <span className="text-right tabular-nums text-emerald-400 font-medium">
+                      4.58x (target 4.35x)
+                    </span>
+                    <span>client tenants</span>
+                    <span className="text-right tabular-nums text-white font-medium">Isolated</span>
+                    <span>local media desks</span>
+                    <span className="text-right tabular-nums text-white font-medium">Print + TV</span>
+                    <span>playable previews</span>
+                    <span className="text-right tabular-nums text-white font-medium">9:16 / 16:9</span>
+                    <span className="text-amber-400">hitl gates waiting</span>
                     <span className="text-right tabular-nums text-amber-400 font-medium">3</span>
-                    <span>morning-brief.md</span>
-                    <span className="text-right tabular-nums text-slate-400">07:00</span>
+                    <span>key vault cipher</span>
+                    <span className="text-right tabular-nums text-slate-400">AES-256-GCM</span>
                   </div>
                 </div>
               </div>
 
               <div className="pt-6 mt-6 border-t border-slate-800 text-xs text-slate-400 leading-relaxed">
-                Every morning brief summarizes overnight output and isolates the exact
-                decisions requiring operator approval.
+                Every morning brief summarizes overnight output, ROAS benchmarks, and the exact
+                HITL gates requiring operator sign-off.
               </div>
             </div>
           </div>
@@ -154,39 +156,39 @@ export const LandingGate: React.FC<LandingGateProps> = ({
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-12 pt-12 border-t border-slate-200"
           >
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-1.5">
-              <div className="text-xs font-medium text-slate-500">System of Record</div>
+              <div className="text-xs font-medium text-slate-500">Intelligence Matrix</div>
               <div className="text-2xl font-semibold font-mono tabular-nums text-slate-900">
-                8 Files
+                4.35x Target
               </div>
               <p className="text-xs text-slate-600">
-                /voice, /offer, /rules, /audience, /content, /channels, /compliance, /reporting
+                Quadrant, Radar &amp; Heatmap views + live signal stream
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-1.5">
-              <div className="text-xs font-medium text-slate-500">Autonomous Pods</div>
+              <div className="text-xs font-medium text-slate-500">Business Models</div>
               <div className="text-2xl font-semibold font-mono tabular-nums text-slate-900">
-                7 Pods · 35 Agents
+                4 Verticals
               </div>
               <p className="text-xs text-slate-600">
-                Coordinated across Signal, Render, and Agent servers
+                B2B SaaS, Etsy, Shopify D2C, and Local Service firms
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-1.5">
-              <div className="text-xs font-medium text-slate-500">Active Channels</div>
+              <div className="text-xs font-medium text-slate-500">Regional Outreach</div>
               <div className="text-2xl font-semibold font-mono tabular-nums text-slate-900">
-                7 Channels
+                Print + TV
               </div>
               <p className="text-xs text-slate-600">
-                TikTok, YouTube, Instagram, LinkedIn, Email, Website, Search
+                Geo-radius discovery for regional newspapers and local television
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-1.5">
-              <div className="text-xs font-medium text-slate-500">Human Handoff Gates</div>
+              <div className="text-xs font-medium text-slate-500">HITL Governance</div>
               <div className="text-2xl font-semibold font-mono tabular-nums text-slate-900">
-                8 Triggers
+                12 Gate Triggers
               </div>
               <p className="text-xs text-slate-600">
-                Hot leads, risky claims, angry replies, viral spikes, licensing checks
+                Paid budget scaling, local media pitches, risky claims &amp; hot leads
               </p>
             </div>
           </div>
@@ -200,7 +202,7 @@ export const LandingGate: React.FC<LandingGateProps> = ({
                 Seven Autonomous Marketing Pods
               </h2>
               <p className="text-sm text-slate-600">
-                Each pod runs five specialized agents synced directly to your workspace
+                Each pod runs five specialized agents synced directly to your client workspace
                 Knowledge Base and Firestore pipeline.
               </p>
             </div>
@@ -241,28 +243,28 @@ export const LandingGate: React.FC<LandingGateProps> = ({
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 text-xs font-medium text-amber-700">
                 <ShieldAlert className="w-4 h-4" />
-                <span>Approval Desk Governance</span>
+                <span>Mandatory HITL Approval Governance</span>
               </div>
               <h2 className="text-2xl font-semibold text-slate-900">
                 What Interrupts The Loop
               </h2>
               <p className="text-sm text-slate-600 leading-relaxed max-w-lg">
-                Autonomous execution never means blind publishing. Whenever an agent detects
-                high-stakes buyer intent or compliance risk, execution pauses and queues a
-                resolution draft for your sign-off.
+                Autonomous execution never means blind spending or unreviewed PR. Whenever an agent
+                crosses a client budget rule, prepares a local TV pitch, or flags a risky claim,
+                execution pauses until you sign off.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
+                'Paid-ad budget increase gate',
+                'Regional newspaper & TV pitch gate',
+                'Discount or promo offer override',
+                'Post makes a risky claim',
+                'Hot lead comes in',
+                'Competitor threat anomaly',
                 'Customer wants a person',
                 'Angry comment detected',
-                'Post makes a risky claim',
-                'Post goes viral',
-                'Hot lead comes in',
-                'Music is not licensed',
-                'Unsubscribe spike detected',
-                'Credits running low',
               ].map((item) => (
                 <div
                   key={item}

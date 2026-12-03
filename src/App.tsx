@@ -17,10 +17,13 @@ import {
   Cpu,
   FileText,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
+  Newspaper,
   Play,
   ShieldAlert,
+  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -32,26 +35,43 @@ import {
   OperationType,
   testConnection,
 } from './lib/firebase';
+import { authorizedPost } from './lib/apiClient';
 import {
   createAgentRun,
+  createCampaign,
+  createCompetitor,
   createDeliverable,
   createInterruption,
   createLead,
+  createMarketSignal,
+  createMediaOutreach,
+  createOnboardedWorkspace,
+  createVaultKeyRecord,
   ensureUserAndWorkspace,
+  markSignalActioned,
   resolveInterruption,
+  revokeVaultKeyRecord,
   saveKnowledgeFile,
+  setDefaultUserWorkspace,
   toggleWorkspaceAutopilot,
+  updateCampaignStatus,
   updateDeliverableStatus,
   updateInterruptionDraft,
   updateLeadScore,
   updateLeadStage,
+  updateMediaOutreachStatus,
+  updateWorkspaceBudgetRules,
+  updateWorkspaceDiscovery,
   upsertMorningBrief,
 } from './lib/workspaceStore';
 import {
   CHANNEL_LIST,
   type AgentRunDoc,
+  type CampaignBenchmarkDoc,
   type ChannelName,
+  type CompetitorProfileDoc,
   type DeliverableDoc,
+  type DeliverableMediaType,
   type DeliverableStatus,
   type InterruptionDoc,
   type InterruptionTrigger,
@@ -60,8 +80,12 @@ import {
   type LeadDoc,
   type LeadStage,
   type LeadTier,
+  type LocalMediaOutreachDoc,
+  type MarketSignalDoc,
   type MorningBriefDoc,
   type PodId,
+  type SignalCategory,
+  type VaultedApiKeyDoc,
   type WorkspaceDoc,
 } from './types/marketing';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -72,22 +96,66 @@ import { ApprovalDeskView } from './components/ApprovalDeskView';
 import { DeliverablesView } from './components/DeliverablesView';
 import { LeadsPipelineView } from './components/LeadsPipelineView';
 import { KnowledgeBaseView } from './components/KnowledgeBaseView';
+import { OnboardingAgentView, type OnboardingSubmission } from './components/OnboardingAgentView';
+import { LocalMediaOutreachView } from './components/LocalMediaOutreachView';
+import { BudgetAndVaultView } from './components/BudgetAndVaultView';
 
-type NavTab = 'command' | 'pods' | 'approvals' | 'deliverables' | 'leads' | 'knowledge';
+type NavTab =
+  | 'command'
+  | 'onboarding'
+  | 'pods'
+  | 'approvals'
+  | 'deliverables'
+  | 'local-media'
+  | 'leads'
+  | 'governance'
+  | 'knowledge';
 
 const TAB_LABELS: Record<NavTab, string> = {
-  command: 'Command Center',
+  command: 'Intelligence Dashboard',
+  onboarding: 'AI Onboarding Agent',
   pods: 'Agent Pods',
-  approvals: 'Approval Desk',
-  deliverables: 'Deliverables Queue',
+  approvals: 'HITL Approval Desk',
+  deliverables: 'Deliverables & Previews',
+  'local-media': 'Local Media Outreach',
   leads: 'Leads & Booking',
+  governance: 'Budget & Key Vault',
   knowledge: 'Knowledge Base',
 };
+
+const TAB_PATHS: Record<NavTab, string> = {
+  command: '/dashboard',
+  onboarding: '/onboarding/agent',
+  pods: '/pods',
+  approvals: '/approvals',
+  deliverables: '/deliverables',
+  'local-media': '/local-media',
+  leads: '/leads',
+  governance: '/governance',
+  knowledge: '/knowledge',
+};
+
+function tabFromPathname(pathname: string): NavTab {
+  if (pathname.startsWith('/onboarding/agent')) return 'onboarding';
+  if (pathname.startsWith('/pods')) return 'pods';
+  if (pathname.startsWith('/approvals')) return 'approvals';
+  if (pathname.startsWith('/deliverables')) return 'deliverables';
+  if (pathname.startsWith('/local-media')) return 'local-media';
+  if (pathname.startsWith('/leads')) return 'leads';
+  if (pathname.startsWith('/governance')) return 'governance';
+  if (pathname.startsWith('/knowledge')) return 'knowledge';
+  return 'command';
+}
 
 function sortByTimestampDesc<T extends { createdAt?: unknown }>(items: T[]): T[] {
   return [...items].sort((a, b) => {
     const getMs = (val: unknown) => {
-      if (val && typeof val === 'object' && 'toMillis' in val && typeof (val as { toMillis: () => number }).toMillis === 'function') {
+      if (
+        val &&
+        typeof val === 'object' &&
+        'toMillis' in val &&
+        typeof (val as { toMillis: () => number }).toMillis === 'function'
+      ) {
         return (val as { toMillis: () => number }).toMillis();
       }
       return 0;
@@ -99,6 +167,23 @@ function sortByTimestampDesc<T extends { createdAt?: unknown }>(items: T[]): T[]
 function normalizeChannel(raw: string): ChannelName {
   const found = CHANNEL_LIST.find((c) => c.toLowerCase() === (raw || '').toLowerCase());
   return found ?? 'LinkedIn';
+}
+
+function normalizeMediaType(raw: string | undefined, channel: ChannelName): DeliverableMediaType {
+  if (
+    raw === 'video' ||
+    raw === 'audio' ||
+    raw === 'visual' ||
+    raw === 'article' ||
+    raw === 'social' ||
+    raw === 'print_tv'
+  ) {
+    return raw;
+  }
+  if (channel === 'TikTok' || channel === 'YouTube' || channel === 'LocalTV') return 'video';
+  if (channel === 'LocalPrint') return 'print_tv';
+  if (channel === 'Search' || channel === 'Website') return 'article';
+  return 'social';
 }
 
 function normalizePodId(raw: string): PodId {
@@ -124,6 +209,10 @@ function normalizeTrigger(raw: string): InterruptionTrigger {
     'unlicensed_music',
     'unsubscribe_spike',
     'credits_low',
+    'paid_budget_gate',
+    'local_media_pitch',
+    'discount_offer_gate',
+    'competitor_alert',
   ];
   return valid.includes(raw as InterruptionTrigger)
     ? (raw as InterruptionTrigger)
@@ -136,6 +225,7 @@ function GaviWorkspace() {
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  const [workspaces, setWorkspaces] = useState<WorkspaceDoc[]>([]);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workspace, setWorkspace] = useState<WorkspaceDoc | null>(null);
   const [knowledgeFiles, setKnowledgeFiles] = useState<KnowledgeFileDoc[]>([]);
@@ -144,15 +234,52 @@ function GaviWorkspace() {
   const [interruptions, setInterruptions] = useState<InterruptionDoc[]>([]);
   const [leads, setLeads] = useState<LeadDoc[]>([]);
   const [morningBriefs, setMorningBriefs] = useState<MorningBriefDoc[]>([]);
+  const [competitors, setCompetitors] = useState<CompetitorProfileDoc[]>([]);
+  const [signals, setSignals] = useState<MarketSignalDoc[]>([]);
+  const [campaigns, setCampaigns] = useState<CampaignBenchmarkDoc[]>([]);
+  const [mediaOutreach, setMediaOutreach] = useState<LocalMediaOutreachDoc[]>([]);
+  const [vaultKeys, setVaultKeys] = useState<VaultedApiKeyDoc[]>([]);
 
-  const [activeTab, setActiveTab] = useState<NavTab>('command');
+  const [activeTab, setActiveTabState] = useState<NavTab>(() =>
+    typeof window !== 'undefined' ? tabFromPathname(window.location.pathname) : 'command'
+  );
   const [selectedPodId, setSelectedPodId] = useState<PodId>('research');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [autopilotLoading, setAutopilotLoading] = useState(false);
   const [runningAgent, setRunningAgent] = useState(false);
+  const [scanningMarket, setScanningMarket] = useState(false);
+  const [discoveringMedia, setDiscoveringMedia] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+
+  const navigateTab = (tab: NavTab) => {
+    setActiveTabState(tab);
+    if (typeof window !== 'undefined') {
+      const nextPath = TAB_PATHS[tab];
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState({ tab }, '', nextPath);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveTabState(tabFromPathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const initWorkspaceForUser = async (nextUser: User) => {
+    setAuthError(null);
+    try {
+      const wsId = await ensureUserAndWorkspace(nextUser);
+      setWorkspaceId(wsId);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Workspace initialization failed.');
+    }
+  };
 
   useEffect(() => {
     void testConnection();
@@ -160,13 +287,9 @@ function GaviWorkspace() {
       setUser(nextUser);
       setAuthReady(true);
       if (nextUser) {
-        try {
-          const wsId = await ensureUserAndWorkspace(nextUser);
-          setWorkspaceId(wsId);
-        } catch (err) {
-          setAuthError(err instanceof Error ? err.message : 'Workspace initialization failed.');
-        }
+        await initWorkspaceForUser(nextUser);
       } else {
+        setWorkspaces([]);
         setWorkspaceId(null);
         setWorkspace(null);
         setKnowledgeFiles([]);
@@ -175,11 +298,34 @@ function GaviWorkspace() {
         setInterruptions([]);
         setLeads([]);
         setMorningBriefs([]);
+        setCompetitors([]);
+        setSignals([]);
+        setCampaigns([]);
+        setMediaOutreach([]);
+        setVaultKeys([]);
       }
     });
     return () => unsub();
   }, []);
 
+  // Listen to all isolated client workspaces owned by the signed-in operator
+  useEffect(() => {
+    if (!authReady || !user) return;
+    const unsubAllWs = onSnapshot(
+      query(collection(db, 'workspaces'), where('ownerId', '==', user.uid)),
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<WorkspaceDoc, 'id'>),
+        }));
+        setWorkspaces(sortByTimestampDesc(list));
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'workspaces')
+    );
+    return () => unsubAllWs();
+  }, [authReady, user]);
+
+  // Listen to active workspace + all subcollections
   useEffect(() => {
     if (!authReady || !user || !workspaceId) return;
     const uid = user.uid;
@@ -212,16 +358,13 @@ function GaviWorkspace() {
     );
 
     const unsubRuns = onSnapshot(
-      query(
-        collection(db, 'workspaces', workspaceId, 'agentRuns'),
-        where('ownerId', '==', uid)
-      ),
+      query(collection(db, 'workspaces', workspaceId, 'agentRuns'), where('ownerId', '==', uid)),
       (snap) => {
-        const list = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<AgentRunDoc, 'id'>),
-        }));
-        setRuns(sortByTimestampDesc(list));
+        setRuns(
+          sortByTimestampDesc(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AgentRunDoc, 'id'>) }))
+          )
+        );
       },
       (err) => handleFirestoreError(err, OperationType.LIST, `workspaces/${workspaceId}/agentRuns`)
     );
@@ -232,11 +375,11 @@ function GaviWorkspace() {
         where('ownerId', '==', uid)
       ),
       (snap) => {
-        const list = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<DeliverableDoc, 'id'>),
-        }));
-        setDeliverables(sortByTimestampDesc(list));
+        setDeliverables(
+          sortByTimestampDesc(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<DeliverableDoc, 'id'>) }))
+          )
+        );
       },
       (err) =>
         handleFirestoreError(err, OperationType.LIST, `workspaces/${workspaceId}/deliverables`)
@@ -248,27 +391,24 @@ function GaviWorkspace() {
         where('ownerId', '==', uid)
       ),
       (snap) => {
-        const list = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<InterruptionDoc, 'id'>),
-        }));
-        setInterruptions(sortByTimestampDesc(list));
+        setInterruptions(
+          sortByTimestampDesc(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<InterruptionDoc, 'id'>) }))
+          )
+        );
       },
       (err) =>
         handleFirestoreError(err, OperationType.LIST, `workspaces/${workspaceId}/interruptions`)
     );
 
     const unsubLeads = onSnapshot(
-      query(
-        collection(db, 'workspaces', workspaceId, 'leads'),
-        where('ownerId', '==', uid)
-      ),
+      query(collection(db, 'workspaces', workspaceId, 'leads'), where('ownerId', '==', uid)),
       (snap) => {
-        const list = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<LeadDoc, 'id'>),
-        }));
-        setLeads(sortByTimestampDesc(list));
+        setLeads(
+          sortByTimestampDesc(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LeadDoc, 'id'>) }))
+          )
+        );
       },
       (err) => handleFirestoreError(err, OperationType.LIST, `workspaces/${workspaceId}/leads`)
     );
@@ -290,6 +430,87 @@ function GaviWorkspace() {
         handleFirestoreError(err, OperationType.LIST, `workspaces/${workspaceId}/morningBriefs`)
     );
 
+    const unsubCompetitors = onSnapshot(
+      query(
+        collection(db, 'workspaces', workspaceId, 'competitors'),
+        where('ownerId', '==', uid)
+      ),
+      (snap) => {
+        setCompetitors(
+          sortByTimestampDesc(
+            snap.docs.map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<CompetitorProfileDoc, 'id'>),
+            }))
+          )
+        );
+      },
+      (err) =>
+        handleFirestoreError(err, OperationType.LIST, `workspaces/${workspaceId}/competitors`)
+    );
+
+    const unsubSignals = onSnapshot(
+      query(
+        collection(db, 'workspaces', workspaceId, 'marketSignals'),
+        where('ownerId', '==', uid)
+      ),
+      (snap) => {
+        setSignals(
+          sortByTimestampDesc(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MarketSignalDoc, 'id'>) }))
+          )
+        );
+      },
+      (err) =>
+        handleFirestoreError(err, OperationType.LIST, `workspaces/${workspaceId}/marketSignals`)
+    );
+
+    const unsubCampaigns = onSnapshot(
+      query(collection(db, 'workspaces', workspaceId, 'campaigns'), where('ownerId', '==', uid)),
+      (snap) => {
+        setCampaigns(
+          sortByTimestampDesc(
+            snap.docs.map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<CampaignBenchmarkDoc, 'id'>),
+            }))
+          )
+        );
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, `workspaces/${workspaceId}/campaigns`)
+    );
+
+    const unsubMediaOutreach = onSnapshot(
+      query(
+        collection(db, 'workspaces', workspaceId, 'mediaOutreach'),
+        where('ownerId', '==', uid)
+      ),
+      (snap) => {
+        setMediaOutreach(
+          sortByTimestampDesc(
+            snap.docs.map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<LocalMediaOutreachDoc, 'id'>),
+            }))
+          )
+        );
+      },
+      (err) =>
+        handleFirestoreError(err, OperationType.LIST, `workspaces/${workspaceId}/mediaOutreach`)
+    );
+
+    const unsubVaultKeys = onSnapshot(
+      query(collection(db, 'workspaces', workspaceId, 'vaultKeys'), where('ownerId', '==', uid)),
+      (snap) => {
+        setVaultKeys(
+          sortByTimestampDesc(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<VaultedApiKeyDoc, 'id'>) }))
+          )
+        );
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, `workspaces/${workspaceId}/vaultKeys`)
+    );
+
     return () => {
       unsubWs();
       unsubKb();
@@ -298,6 +519,11 @@ function GaviWorkspace() {
       unsubInterruptions();
       unsubLeads();
       unsubBriefs();
+      unsubCompetitors();
+      unsubSignals();
+      unsubCampaigns();
+      unsubMediaOutreach();
+      unsubVaultKeys();
     };
   }, [authReady, user, workspaceId]);
 
@@ -323,6 +549,13 @@ function GaviWorkspace() {
     await signOut(auth);
   };
 
+  const handleSwitchWorkspace = async (nextWsId: string) => {
+    if (!user || !nextWsId || nextWsId === workspaceId) return;
+    setWorkspaceId(nextWsId);
+    await setDefaultUserWorkspace(user.uid, nextWsId);
+    setStatusBanner('Switched active isolated client workspace.');
+  };
+
   const handleRunAgent = async (params: {
     podId: PodId;
     podName: string;
@@ -335,43 +568,60 @@ function GaviWorkspace() {
     setStatusBanner(null);
 
     try {
-      const response = await fetch('/api/agents/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...params,
-          knowledgeFiles: knowledgeFiles.map((k) => ({
-            slug: k.slug,
-            title: k.title,
-            content: k.content,
-          })),
-        }),
+      const data = await authorizedPost<{
+        runSummary?: string;
+        deliverables?: Array<{
+          channel: string;
+          format: string;
+          title: string;
+          body: string;
+          cta: string;
+          mediaType?: string;
+          mediaDurationSec?: number;
+          requiresApproval?: boolean;
+          scheduledFor?: string;
+        }>;
+        interruption?: {
+          shouldInterrupt?: boolean;
+          triggerType?: string;
+          title?: string;
+          context?: string;
+          sourceChannel?: string;
+          severity?: string;
+          aiDraftResolution?: string;
+        };
+      }>('/api/agents/run', {
+        ...params,
+        workspace,
+        knowledgeFiles: knowledgeFiles.map((k) => ({
+          slug: k.slug,
+          title: k.title,
+          content: k.content,
+        })),
       });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Agent execution failed.');
-      }
 
       const generatedDeliverables = Array.isArray(data.deliverables) ? data.deliverables : [];
       for (const item of generatedDeliverables) {
+        const channel = normalizeChannel(item.channel);
         await createDeliverable(user.uid, workspaceId, {
           podId: params.podId,
           agentName: params.agentName,
-          channel: normalizeChannel(item.channel),
+          channel,
           format: item.format || 'Campaign Asset',
           title: item.title || 'Untitled Asset',
           body: item.body || '',
           cta: item.cta || '',
+          mediaType: normalizeMediaType(item.mediaType, channel),
+          mediaDurationSec: item.mediaDurationSec,
           status: item.requiresApproval ? 'pending_approval' : 'scheduled',
           scheduledFor: item.scheduledFor || new Date().toISOString().slice(0, 10) + ' 10:00 PT',
         });
       }
 
       const hasInterruption = Boolean(data.interruption?.shouldInterrupt);
-      if (hasInterruption) {
+      if (hasInterruption && data.interruption) {
         await createInterruption(user.uid, workspaceId, {
-          triggerType: normalizeTrigger(data.interruption.triggerType),
+          triggerType: normalizeTrigger(data.interruption.triggerType || 'risky_claim'),
           title: data.interruption.title || `${params.agentName} flagged an item`,
           context: data.interruption.context || params.objective,
           sourceChannel: data.interruption.sourceChannel || 'LinkedIn',
@@ -395,7 +645,7 @@ function GaviWorkspace() {
 
       setStatusBanner(
         `${params.agentName} generated ${generatedDeliverables.length} deliverable(s)${
-          hasInterruption ? ' and flagged 1 item in Approval Desk.' : '.'
+          hasInterruption ? ' and flagged 1 HITL gate in Approval Desk.' : '.'
         }`
       );
     } catch (err) {
@@ -412,33 +662,67 @@ function GaviWorkspace() {
     setStatusBanner(null);
 
     try {
-      const response = await fetch('/api/agents/autopilot', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          focusTheme,
-          knowledgeFiles: knowledgeFiles.map((k) => ({
-            slug: k.slug,
-            title: k.title,
-            content: k.content,
-          })),
-          currentCounts: {
-            postsWritten: latestBrief?.postsWritten ?? 14,
-            videosPosted: latestBrief?.videosPosted ?? 7,
-            commentsReplied: latestBrief?.commentsReplied ?? 312,
-            callsBooked: latestBrief?.callsBooked ?? 9,
-            waitingOnYou: waitingCount,
-          },
-        }),
+      const data = await authorizedPost<{
+        sprintSummary?: string;
+        deliverables?: Array<{
+          podId: string;
+          agentName: string;
+          channel: string;
+          format: string;
+          title: string;
+          body: string;
+          cta: string;
+          mediaType?: string;
+          mediaDurationSec?: number;
+          status: string;
+        }>;
+        interruption?: {
+          triggerType: string;
+          title: string;
+          context: string;
+          sourceChannel: string;
+          severity: string;
+          aiDraftResolution: string;
+        };
+        lead?: {
+          name: string;
+          company: string;
+          contactHandle: string;
+          sourceChannel: string;
+          intentSummary: string;
+          score: number;
+          tier: string;
+          dealValue: number;
+          aiQualificationNote: string;
+          nextAction: string;
+        };
+        morningBriefMarkdown?: string;
+        metricsIncrement?: {
+          postsWritten?: number;
+          videosPosted?: number;
+          commentsReplied?: number;
+          callsBooked?: number;
+        };
+      }>('/api/agents/autopilot', {
+        focusTheme,
+        workspace,
+        knowledgeFiles: knowledgeFiles.map((k) => ({
+          slug: k.slug,
+          title: k.title,
+          content: k.content,
+        })),
+        currentCounts: {
+          postsWritten: latestBrief?.postsWritten ?? 14,
+          videosPosted: latestBrief?.videosPosted ?? 7,
+          commentsReplied: latestBrief?.commentsReplied ?? 312,
+          callsBooked: latestBrief?.callsBooked ?? 9,
+          waitingOnYou: waitingCount,
+        },
       });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Autopilot sprint failed.');
-      }
 
       const sprintDeliverables = Array.isArray(data.deliverables) ? data.deliverables : [];
       for (const item of sprintDeliverables) {
+        const channel = normalizeChannel(item.channel);
         const status: DeliverableStatus =
           item.status === 'pending_approval' || item.status === 'draft'
             ? item.status
@@ -446,11 +730,13 @@ function GaviWorkspace() {
         await createDeliverable(user.uid, workspaceId, {
           podId: normalizePodId(item.podId),
           agentName: item.agentName || 'Gavi Orchestrator',
-          channel: normalizeChannel(item.channel),
+          channel,
           format: item.format || 'Campaign Asset',
           title: item.title || 'Sprint Deliverable',
           body: item.body || '',
           cta: item.cta || '',
+          mediaType: normalizeMediaType(item.mediaType, channel),
+          mediaDurationSec: item.mediaDurationSec,
           status,
           scheduledFor: new Date().toISOString().slice(0, 10) + ' 11:00 PT',
         });
@@ -521,31 +807,201 @@ function GaviWorkspace() {
     }
   };
 
+  const handleRunMarketScan = async () => {
+    if (!user || !workspaceId) return;
+    setScanningMarket(true);
+    setApiError(null);
+    setStatusBanner(null);
+    try {
+      const data = await authorizedPost<{
+        competitors?: Array<{
+          name: string;
+          domain: string;
+          positioningScore: number;
+          velocityScore: number;
+          paidEfficiency: number;
+          organicVelocity: number;
+          brandAuthority: number;
+          offerClarity: number;
+          localReach: number;
+          seoShare: number;
+          threatLevel: 'high' | 'medium' | 'low';
+          keyDifferentiator: string;
+        }>;
+        signals?: Array<{
+          source: string;
+          category: SignalCategory;
+          title: string;
+          summary: string;
+          impactScore: number;
+          severity: 'high' | 'medium' | 'low';
+        }>;
+        hitlAlert?: {
+          shouldGate: boolean;
+          title?: string;
+          context?: string;
+          aiDraftResolution?: string;
+        };
+      }>('/api/intelligence/scan', {
+        workspace,
+        knowledgeFiles: knowledgeFiles.map((k) => ({
+          slug: k.slug,
+          title: k.title,
+          content: k.content,
+        })),
+        existingCompetitors: competitors.map((c) => ({ name: c.name })),
+      });
+
+      const newComps = Array.isArray(data.competitors) ? data.competitors : [];
+      for (const comp of newComps) {
+        await createCompetitor(user.uid, workspaceId, comp);
+      }
+
+      const newSigs = Array.isArray(data.signals) ? data.signals : [];
+      for (const sig of newSigs) {
+        await createMarketSignal(user.uid, workspaceId, { ...sig, actioned: false });
+      }
+
+      if (data.hitlAlert?.shouldGate && data.hitlAlert.title) {
+        await createInterruption(user.uid, workspaceId, {
+          triggerType: 'competitor_alert',
+          title: data.hitlAlert.title,
+          context: data.hitlAlert.context || 'Market surveillance detected a high-impact shift.',
+          sourceChannel: 'Search',
+          severity: 'high',
+          aiDraftResolution: data.hitlAlert.aiDraftResolution || '',
+        });
+      }
+
+      setStatusBanner(
+        `Market scan complete: logged ${newComps.length} competitor profiles and ${newSigs.length} real-time telemetry signals.`
+      );
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : 'Market scan failed.');
+    } finally {
+      setScanningMarket(false);
+    }
+  };
+
+  const handleDiscoverLocalMedia = async (campaignAngle: string) => {
+    if (!user || !workspaceId) return;
+    setDiscoveringMedia(true);
+    setApiError(null);
+    setStatusBanner(null);
+    try {
+      const data = await authorizedPost<{
+        outlets?: Array<{
+          outletName: string;
+          outletType: 'newspaper' | 'television';
+          regionLabel: string;
+          distanceMiles: number;
+          deskBeat: string;
+          contactRole: string;
+          pitchTitle: string;
+          pitchBody: string;
+          broadcastScript?: string;
+        }>;
+      }>('/api/local-media/discover', {
+        workspace,
+        campaignAngle,
+        knowledgeFiles: knowledgeFiles.map((k) => ({
+          slug: k.slug,
+          title: k.title,
+          content: k.content,
+        })),
+      });
+
+      const outlets = Array.isArray(data.outlets) ? data.outlets : [];
+      for (const outlet of outlets) {
+        await createMediaOutreach(user.uid, workspaceId, {
+          ...outlet,
+          status: 'pending_approval',
+        });
+      }
+
+      if (outlets.length > 0 && (workspace?.hitlGateLocalMedia ?? true)) {
+        await createInterruption(user.uid, workspaceId, {
+          triggerType: 'local_media_pitch',
+          title: `Approve ${outlets.length} Local Newspaper & TV Pitches (${workspace?.headquarters || 'Regional'})`,
+          context: `Local Media Outreach Agent drafted pitches within ${
+            workspace?.serviceRadiusMiles ?? 75
+          } miles for: ${outlets.map((o) => o.outletName).join(', ')}.`,
+          sourceChannel: 'LocalTV',
+          severity: 'medium',
+          aiDraftResolution: `Review regional pitches in Local Media Outreach and release approved angles to ${outlets[0].outletName}.`,
+        });
+      }
+
+      setStatusBanner(
+        `Discovered ${outlets.length} regional newspaper & television targets queued behind HITL approval.`
+      );
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : 'Local media discovery failed.');
+    } finally {
+      setDiscoveringMedia(false);
+    }
+  };
+
+  const handleProvisionWorkspace = async (payload: OnboardingSubmission) => {
+    if (!user) return;
+    setApiError(null);
+
+    if (payload.mode === 'create_new') {
+      const newWsId = await createOnboardedWorkspace(user.uid, payload);
+      await setDefaultUserWorkspace(user.uid, newWsId);
+      setWorkspaceId(newWsId);
+      navigateTab('command');
+      setStatusBanner(
+        `Provisioned isolated client workspace "${payload.companyName}" (${payload.businessModel}).`
+      );
+    } else if (workspaceId) {
+      await updateWorkspaceDiscovery(workspaceId, payload);
+      await updateWorkspaceBudgetRules(workspaceId, payload);
+      await saveKnowledgeFile(
+        user.uid,
+        workspaceId,
+        'voice',
+        'Brand Voice & Editorial Tone',
+        `${payload.companyName} (${payload.parentCompany}): ${payload.brandVoiceSummary}`
+      );
+      await saveKnowledgeFile(
+        user.uid,
+        workspaceId,
+        'offer',
+        'Core Offer & Pricing Architecture',
+        `Business Model: ${payload.businessModel}\nProducts/Catalog: ${payload.productsCatalog}\nTarget ROAS: ${payload.targetRoas}x`
+      );
+      await saveKnowledgeFile(
+        user.uid,
+        workspaceId,
+        'audience',
+        'Ideal Customer Profile (ICP)',
+        `ICP: ${payload.icpSummary}\nHQ: ${payload.headquarters} (${payload.serviceRadiusMiles}mi radius)`
+      );
+      navigateTab('command');
+      setStatusBanner(`Updated discovery & budget rules for "${payload.companyName}".`);
+    }
+  };
+
   const handleRedraftInterruption = async (
     interruption: InterruptionDoc,
     guidance: string
   ): Promise<string> => {
     if (!workspaceId) return '';
     setApiError(null);
-    const response = await fetch('/api/agents/resolve-interruption', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const data = await authorizedPost<{ draftResolution?: string }>(
+      '/api/agents/resolve-interruption',
+      {
         interruption,
         operatorGuidance: guidance,
+        workspace,
         knowledgeFiles: knowledgeFiles.map((k) => ({
           slug: k.slug,
           title: k.title,
           content: k.content,
         })),
-      }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      const msg = data.error || 'Failed to draft resolution.';
-      setApiError(msg);
-      throw new Error(msg);
-    }
+      }
+    );
     const draft = data.draftResolution || '';
     await updateInterruptionDraft(workspaceId, interruption.id, draft);
     return draft;
@@ -554,23 +1010,22 @@ function GaviWorkspace() {
   const handleScoreLead = async (lead: LeadDoc) => {
     if (!workspaceId) return;
     setApiError(null);
-    const response = await fetch('/api/leads/score', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        lead,
-        knowledgeFiles: knowledgeFiles.map((k) => ({
-          slug: k.slug,
-          title: k.title,
-          content: k.content,
-        })),
-      }),
+    const data = await authorizedPost<{
+      score: number;
+      tier: string;
+      aiQualificationNote: string;
+      nextAction: string;
+      recommendedStage: string;
+    }>('/api/leads/score', {
+      lead,
+      workspace,
+      knowledgeFiles: knowledgeFiles.map((k) => ({
+        slug: k.slug,
+        title: k.title,
+        content: k.content,
+      })),
     });
-    const data = await response.json();
-    if (!response.ok) {
-      setApiError(data.error || 'Failed to score lead.');
-      return;
-    }
+
     const tier: LeadTier =
       data.tier === 'hot' || data.tier === 'nurture' ? data.tier : 'warm';
     const stage: LeadStage =
@@ -591,7 +1046,7 @@ function GaviWorkspace() {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="text-sm font-medium text-slate-600">
-          Connecting to Gavi AI Marketing...
+          Connecting to Gavi AI Marketing v2.0...
         </div>
       </div>
     );
@@ -599,11 +1054,7 @@ function GaviWorkspace() {
 
   if (!user) {
     return (
-      <LandingGate
-        onSignIn={handleSignIn}
-        signingIn={signingIn}
-        authError={authError}
-      />
+      <LandingGate onSignIn={handleSignIn} signingIn={signingIn} authError={authError} />
     );
   }
 
@@ -613,11 +1064,14 @@ function GaviWorkspace() {
     icon: React.ComponentType<{ className?: string }>;
     count?: number;
   }> = [
-    { id: 'command', label: 'Command Center', icon: LayoutDashboard },
+    { id: 'command', label: 'Intelligence Dashboard', icon: LayoutDashboard },
+    { id: 'onboarding', label: 'AI Onboarding Agent', icon: Sparkles },
+    { id: 'approvals', label: 'HITL Approval Desk', icon: ShieldAlert, count: waitingCount },
+    { id: 'deliverables', label: 'Deliverables & Previews', icon: FileText, count: deliverables.length },
+    { id: 'local-media', label: 'Local Media Outreach', icon: Newspaper, count: mediaOutreach.length },
     { id: 'pods', label: 'Agent Pods', icon: Cpu },
-    { id: 'approvals', label: 'Approval Desk', icon: ShieldAlert, count: waitingCount },
-    { id: 'deliverables', label: 'Deliverables', icon: FileText, count: deliverables.length },
     { id: 'leads', label: 'Leads & Booking', icon: Users, count: leads.length },
+    { id: 'governance', label: 'Budget & Key Vault', icon: Lock, count: vaultKeys.filter((k) => k.status === 'active').length },
     { id: 'knowledge', label: 'Knowledge Base', icon: BookOpen },
   ];
 
@@ -625,16 +1079,38 @@ function GaviWorkspace() {
     <div className="min-h-screen bg-slate-50 text-slate-900 flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200">
-        <div className="px-5 py-5 border-b border-slate-200">
-          <div className="text-base font-semibold tracking-tight text-slate-900">
-            Gavi AI Marketing
+        <div className="px-5 py-4 border-b border-slate-200 space-y-2.5">
+          <div>
+            <div className="text-base font-semibold tracking-tight text-slate-900">
+              Gavi AI Marketing <span className="text-xs font-mono text-blue-700">v2.0</span>
+            </div>
+            <div className="text-xs text-slate-500 mt-0.5 truncate">
+              {workspace?.parentCompany ?? 'Rollero Assets'}
+            </div>
           </div>
-          <div className="text-xs text-slate-500 mt-0.5">
-            {workspace?.companyName ?? 'Gavi AI Marketing LLC'}
-          </div>
+
+          {/* Multi-Tenant Isolated Client Switcher */}
+          {workspaces.length > 0 && (
+            <div className="space-y-1">
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                Isolated Client Tenant
+              </label>
+              <select
+                value={workspaceId ?? ''}
+                onChange={(e) => handleSwitchWorkspace(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                {workspaces.map((ws) => (
+                  <option key={ws.id} value={ws.id}>
+                    {ws.companyName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -642,8 +1118,8 @@ function GaviWorkspace() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                onClick={() => navigateTab(item.id)}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   active
                     ? 'bg-slate-900 text-white'
                     : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
@@ -669,8 +1145,8 @@ function GaviWorkspace() {
 
         <div className="p-4 border-t border-slate-200 space-y-3">
           <div className="text-xs text-slate-500 space-y-0.5">
-            <div className="font-medium text-slate-700">
-              {workspace?.parentCompany ?? 'Rollero Assets'} Subsidiary
+            <div className="font-medium text-slate-700 truncate">
+              {workspace?.companyName ?? 'Gavi AI Marketing LLC'}
             </div>
             <div className="truncate">{user.email}</div>
           </div>
@@ -694,9 +1170,7 @@ function GaviWorkspace() {
           />
           <aside className="relative w-64 max-w-full bg-white h-full border-r border-slate-200 flex flex-col z-50">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-base font-semibold text-slate-900">
-                Gavi AI Marketing
-              </span>
+              <span className="text-base font-semibold text-slate-900">Gavi AI Marketing</span>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
@@ -705,7 +1179,7 @@ function GaviWorkspace() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 px-3 py-4 space-y-1">
+            <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -714,10 +1188,10 @@ function GaviWorkspace() {
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      setActiveTab(item.id);
+                      navigateTab(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium ${
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium ${
                       active ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'
                     }`}
                   >
@@ -759,18 +1233,28 @@ function GaviWorkspace() {
               <Menu className="w-4 h-4" />
             </button>
             <div className="text-sm font-medium text-slate-500 truncate">
-              Gavi AI Marketing <span aria-hidden="true">/</span>{' '}
+              {workspace?.companyName ?? 'Gavi AI Marketing'} <span aria-hidden="true">/</span>{' '}
               <span className="text-slate-900 font-semibold">{TAB_LABELS[activeTab]}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigateTab('onboarding')}
+              className="hidden sm:inline-flex px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-blue-700" />
+              <span>Onboard Client</span>
+            </button>
             <button
               type="button"
               disabled={autopilotLoading || !workspaceId}
               onClick={() =>
                 handleRunAutopilot(
-                  'Autonomous full-funnel campaign sprint for Gavi AI Marketing LLC (Rollero Assets).'
+                  `Full-funnel campaign sprint for ${
+                    workspace?.companyName || 'Gavi AI Marketing LLC'
+                  } protecting ${workspace?.targetRoas ?? 4.35}x ROAS.`
                 )
               }
               className="px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
@@ -781,7 +1265,7 @@ function GaviWorkspace() {
           </div>
         </header>
 
-        <main className="flex-1 p-6 max-w-[1280px] w-full mx-auto space-y-6">
+        <main className="flex-1 p-6 max-w-[1320px] w-full mx-auto space-y-6">
           {apiError && (
             <div className="bg-red-50 border border-red-200 text-red-800 rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-4">
               <span>{apiError}</span>
@@ -809,8 +1293,37 @@ function GaviWorkspace() {
           )}
 
           {!workspaceId ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
-              Initializing Gavi AI Marketing workspace and syncing Firestore rules...
+            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-4">
+              {authError ? (
+                <>
+                  <div className="text-sm font-semibold text-red-700">
+                    Workspace setup encountered an error
+                  </div>
+                  <p className="text-xs text-slate-600 max-w-lg mx-auto break-words">
+                    {authError}
+                  </p>
+                  <div className="flex items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => user && initWorkspaceForUser(user)}
+                      className="px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 cursor-pointer"
+                    >
+                      Retry Workspace Setup
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="text-sm text-slate-500">
+                  Initializing Gavi AI Marketing v2.0 workspace and syncing Firestore...
+                </div>
+              )}
             </div>
           ) : (
             <>
@@ -821,14 +1334,46 @@ function GaviWorkspace() {
                   interruptions={interruptions}
                   leads={leads}
                   runs={runs}
+                  competitors={competitors}
+                  signals={signals}
+                  campaigns={campaigns}
                   latestBrief={latestBrief}
                   onRunAutopilot={handleRunAutopilot}
                   autopilotLoading={autopilotLoading}
+                  onRunMarketScan={handleRunMarketScan}
+                  scanningMarket={scanningMarket}
+                  onMarkSignalActioned={async (signalId) => {
+                    await markSignalActioned(workspaceId, signalId);
+                    setStatusBanner('Signal marked as acknowledged.');
+                  }}
+                  onCreateCampaign={async (input) => {
+                    await createCampaign(user.uid, workspaceId, {
+                      ...input,
+                      status:
+                        workspace?.hitlGatePaidAds ?? true ? 'paused_hitl' : 'active',
+                      targetRoas: workspace?.targetRoas ?? 4.35,
+                      hitlGateStatus:
+                        workspace?.hitlGatePaidAds ?? true ? 'pending_gate' : 'approved',
+                    });
+                    setStatusBanner(`Added campaign "${input.name}" to ROAS tracker.`);
+                  }}
+                  onToggleCampaignGate={async (camp) => {
+                    const nextActive = camp.status !== 'active';
+                    await updateCampaignStatus(
+                      workspaceId,
+                      camp.id,
+                      nextActive ? 'active' : 'paused_hitl',
+                      nextActive ? 'approved' : 'pending_gate'
+                    );
+                    setStatusBanner(
+                      `Campaign "${camp.name}" ${nextActive ? 'approved & resumed' : 'paused at HITL gate'}.`
+                    );
+                  }}
                   onSelectPod={(podId) => {
                     setSelectedPodId(podId);
-                    setActiveTab('pods');
+                    navigateTab('pods');
                   }}
-                  onNavigate={(tab) => setActiveTab(tab)}
+                  onNavigate={(tab) => navigateTab(tab)}
                   onToggleAutopilot={async () => {
                     if (!workspace) return;
                     await toggleWorkspaceAutopilot(
@@ -837,6 +1382,13 @@ function GaviWorkspace() {
                       workspace.dailyBriefTime
                     );
                   }}
+                />
+              )}
+
+              {activeTab === 'onboarding' && (
+                <OnboardingAgentView
+                  currentWorkspace={workspace}
+                  onProvisionWorkspace={handleProvisionWorkspace}
                 />
               )}
 
@@ -857,17 +1409,38 @@ function GaviWorkspace() {
                   onRedraftResolution={handleRedraftInterruption}
                   onResolve={async (id, status, note) => {
                     await resolveInterruption(workspaceId, id, status, note);
-                    setStatusBanner(`Interruption marked as ${status}.`);
+                    setStatusBanner(`HITL gate marked as ${status}.`);
                   }}
                 />
               )}
 
               {activeTab === 'deliverables' && (
                 <DeliverablesView
+                  workspace={workspace}
+                  operatorEmail={user.email || user.uid}
                   deliverables={deliverables}
-                  onUpdateStatus={async (id, status, scheduledFor) => {
-                    await updateDeliverableStatus(workspaceId, id, status, scheduledFor);
+                  onUpdateStatus={async (id, status, scheduledFor, hitlApprovedBy) => {
+                    await updateDeliverableStatus(
+                      workspaceId,
+                      id,
+                      status,
+                      scheduledFor,
+                      hitlApprovedBy
+                    );
                     setStatusBanner(`Deliverable updated to ${status.replace('_', ' ')}.`);
+                  }}
+                />
+              )}
+
+              {activeTab === 'local-media' && (
+                <LocalMediaOutreachView
+                  workspace={workspace}
+                  outreachItems={mediaOutreach}
+                  onDiscoverLocalMedia={handleDiscoverLocalMedia}
+                  discovering={discoveringMedia}
+                  onUpdateStatus={async (outreachId, status, note) => {
+                    await updateMediaOutreachStatus(workspaceId, outreachId, status, note);
+                    setStatusBanner(`Local media pitch marked as ${status}.`);
                   }}
                 />
               )}
@@ -896,9 +1469,28 @@ function GaviWorkspace() {
                         ? 'Send pre-call prep brief'
                         : nextStage === 'payment_sent'
                         ? 'Confirm retainer checkout'
-                        : 'Onboard to Rollero Growth Pod'
+                        : 'Onboard to Client Growth Pod'
                     );
                     setStatusBanner(`${lead.name} moved to ${nextStage.replace('_', ' ')}.`);
+                  }}
+                />
+              )}
+
+              {activeTab === 'governance' && (
+                <BudgetAndVaultView
+                  workspace={workspace}
+                  vaultKeys={vaultKeys}
+                  onSaveBudgetRules={async (rules) => {
+                    await updateWorkspaceBudgetRules(workspaceId, rules);
+                    setStatusBanner('Client-isolated budget & HITL gate rules saved.');
+                  }}
+                  onCreateVaultKey={async (encrypted) => {
+                    await createVaultKeyRecord(user.uid, workspaceId, encrypted);
+                    setStatusBanner(`Encrypted & vaulted ${encrypted.provider} credential.`);
+                  }}
+                  onRevokeVaultKey={async (keyId) => {
+                    await revokeVaultKeyRecord(workspaceId, keyId);
+                    setStatusBanner('Vaulted credential revoked.');
                   }}
                 />
               )}

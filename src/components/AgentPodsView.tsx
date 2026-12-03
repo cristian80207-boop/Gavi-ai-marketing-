@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
 import {
   AGENT_PODS,
@@ -23,19 +23,19 @@ interface AgentPodsViewProps {
 
 const PRESET_OBJECTIVES: Record<PodId, string> = {
   research:
-    'Identify 2 high-converting B2B marketing automation hooks from recent Rollero Assets wins and draft a LinkedIn authority post + executive email.',
+    'Identify 2 high-converting marketing hooks aligned to our business model and draft a LinkedIn authority post + executive email.',
   creative:
-    'Write a 45-second TikTok system walkthrough script and a companion Instagram carousel brief explaining why 8 human-handoff triggers protect brand trust.',
+    'Write a 45-second playable TikTok system walkthrough script with [0:00-0:08 HOOK] beat markers and an Instagram carousel brief.',
   distribution:
-    'Prepare a cross-channel release schedule for TikTok, LinkedIn, and YouTube plus community DM qualification scripts for inbound commenters.',
+    'Prepare a cross-channel release schedule plus community DM qualification scripts for inbound commenters.',
   email:
-    'Create a 2-part founder newsletter and win-back sequence targeting B2B SaaS leaders who downloaded our attribution guide.',
+    'Create a 2-part founder newsletter and win-back sequence targeting high-intent buyers.',
   leads:
-    'Design an inbound Lead Scorer rubric and discovery call booking sequence for multi-brand operators evaluating a $4,500/mo retainer.',
+    'Design an inbound Lead Scorer rubric and discovery call booking sequence for qualified prospects.',
   search:
-    'Draft a commercial SEO comparison guide targeting "autonomous AI marketing team for B2B" and refresh the main website hero CTA.',
+    'Draft a commercial SEO comparison guide and refresh the main website hero CTA.',
   analytics:
-    'Synthesize channel attribution priorities across LinkedIn, TikTok, and Search and update /reporting recommendations for Pod 01.',
+    'Synthesize channel attribution priorities against our 4.35x ROAS benchmark and update /reporting recommendations.',
 };
 
 export const AgentPodsView: React.FC<AgentPodsViewProps> = ({
@@ -50,11 +50,14 @@ export const AgentPodsView: React.FC<AgentPodsViewProps> = ({
   const [selectedAgentName, setSelectedAgentName] = useState(activePod.agents[0].name);
   const [objective, setObjective] = useState(PRESET_OBJECTIVES[activePod.id]);
 
+  useEffect(() => {
+    const nextPod = AGENT_PODS.find((p) => p.id === selectedPodId) ?? AGENT_PODS[0];
+    setSelectedAgentName(nextPod.agents[0].name);
+    setObjective(PRESET_OBJECTIVES[nextPod.id]);
+  }, [selectedPodId]);
+
   const handlePodChange = (podId: PodId) => {
     onSelectPod(podId);
-    const nextPod = AGENT_PODS.find((p) => p.id === podId) ?? AGENT_PODS[0];
-    setSelectedAgentName(nextPod.agents[0].name);
-    setObjective(PRESET_OBJECTIVES[podId]);
   };
 
   const handleDispatch = async (e: React.FormEvent) => {

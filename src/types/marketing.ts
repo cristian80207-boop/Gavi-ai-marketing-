@@ -17,6 +17,42 @@ export type KnowledgeSlug =
   | 'compliance'
   | 'reporting';
 
+export type BusinessModelType =
+  | 'B2B_SAAS'
+  | 'ECOMMERCE_ETSY'
+  | 'ECOMMERCE_SHOPIFY'
+  | 'LOCAL_SERVICE';
+
+export const BUSINESS_MODEL_META: Record<
+  BusinessModelType,
+  { label: string; shortLabel: string; description: string; defaultChannels: ChannelName[] }
+> = {
+  B2B_SAAS: {
+    label: 'B2B SaaS Growth',
+    shortLabel: 'B2B SaaS',
+    description: 'Pipeline generation, LinkedIn authority, SEO comparison guides, and demo booking.',
+    defaultChannels: ['LinkedIn', 'Search', 'YouTube', 'Email', 'Website'],
+  },
+  ECOMMERCE_ETSY: {
+    label: 'E-Commerce · Etsy Store',
+    shortLabel: 'Etsy Store',
+    description: 'Etsy search tags, TikTok product demos, Instagram Reels, and seasonal promo gates.',
+    defaultChannels: ['Etsy', 'TikTok', 'Instagram', 'MetaAds', 'Email'],
+  },
+  ECOMMERCE_SHOPIFY: {
+    label: 'E-Commerce · Shopify D2C',
+    shortLabel: 'Shopify D2C',
+    description: 'High-ROAS Meta & Google Shopping funnels, UGC video ads, and retention flows.',
+    defaultChannels: ['Shopify', 'MetaAds', 'GoogleAds', 'TikTok', 'Email'],
+  },
+  LOCAL_SERVICE: {
+    label: 'Local Service & Regional',
+    shortLabel: 'Local Service',
+    description: 'Geo-fenced Google Ads, local newspaper & TV outreach, and regional call booking.',
+    defaultChannels: ['GoogleAds', 'LocalPrint', 'LocalTV', 'Website', 'Instagram'],
+  },
+};
+
 export type ChannelName =
   | 'TikTok'
   | 'YouTube'
@@ -24,7 +60,13 @@ export type ChannelName =
   | 'LinkedIn'
   | 'Email'
   | 'Website'
-  | 'Search';
+  | 'Search'
+  | 'Etsy'
+  | 'Shopify'
+  | 'MetaAds'
+  | 'GoogleAds'
+  | 'LocalPrint'
+  | 'LocalTV';
 
 export type DeliverableStatus =
   | 'draft'
@@ -32,6 +74,14 @@ export type DeliverableStatus =
   | 'scheduled'
   | 'published'
   | 'rejected';
+
+export type DeliverableMediaType =
+  | 'video'
+  | 'audio'
+  | 'visual'
+  | 'article'
+  | 'social'
+  | 'print_tv';
 
 export type InterruptionTrigger =
   | 'customer_wants_person'
@@ -41,7 +91,11 @@ export type InterruptionTrigger =
   | 'hot_lead'
   | 'unlicensed_music'
   | 'unsubscribe_spike'
-  | 'credits_low';
+  | 'credits_low'
+  | 'paid_budget_gate'
+  | 'local_media_pitch'
+  | 'discount_offer_gate'
+  | 'competitor_alert';
 
 export type InterruptionStatus = 'waiting' | 'resolved' | 'dismissed';
 
@@ -63,6 +117,22 @@ export interface WorkspaceDoc {
   autopilotEnabled: boolean;
   dailyBriefTime: string;
   creditsRemaining: number;
+  businessModel?: BusinessModelType;
+  headquarters?: string;
+  serviceRadiusMiles?: number;
+  productsCatalog?: string;
+  icpSummary?: string;
+  brandVoiceSummary?: string;
+  brandPrimaryColor?: string;
+  brandAccentColor?: string;
+  onboardingCompleted?: boolean;
+  monthlyBudgetCap?: number;
+  dailyAdSpendLimit?: number;
+  targetRoas?: number;
+  maxCpa?: number;
+  hitlGatePaidAds?: boolean;
+  hitlGateLocalMedia?: boolean;
+  hitlGateDiscounts?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -104,6 +174,9 @@ export interface DeliverableDoc {
   title: string;
   body: string;
   cta?: string;
+  mediaType?: DeliverableMediaType;
+  mediaDurationSec?: number;
+  hitlApprovedBy?: string;
   status: DeliverableStatus;
   scheduledFor?: string;
   createdAt?: unknown;
@@ -160,6 +233,101 @@ export interface MorningBriefDoc {
   updatedAt?: unknown;
 }
 
+export interface CompetitorProfileDoc {
+  id: string;
+  ownerId: string;
+  workspaceId: string;
+  name: string;
+  domain: string;
+  positioningScore: number;
+  velocityScore: number;
+  paidEfficiency: number;
+  organicVelocity: number;
+  brandAuthority: number;
+  offerClarity: number;
+  localReach: number;
+  seoShare: number;
+  threatLevel: 'high' | 'medium' | 'low';
+  keyDifferentiator: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type SignalCategory =
+  | 'competitor_move'
+  | 'roas_anomaly'
+  | 'regional_news'
+  | 'keyword_shift'
+  | 'viral_hook';
+
+export interface MarketSignalDoc {
+  id: string;
+  ownerId: string;
+  workspaceId: string;
+  source: string;
+  category: SignalCategory;
+  title: string;
+  summary: string;
+  impactScore: number;
+  severity: 'high' | 'medium' | 'low';
+  actioned: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CampaignBenchmarkDoc {
+  id: string;
+  ownerId: string;
+  workspaceId: string;
+  name: string;
+  channel: string;
+  status: 'active' | 'paused_hitl' | 'paused_budget' | 'completed';
+  dailyCap: number;
+  spend: number;
+  attributedRevenue: number;
+  roas: number;
+  targetRoas: number;
+  conversions: number;
+  hitlGateStatus: 'approved' | 'pending_gate';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface LocalMediaOutreachDoc {
+  id: string;
+  ownerId: string;
+  workspaceId: string;
+  outletName: string;
+  outletType: 'newspaper' | 'television';
+  regionLabel: string;
+  distanceMiles: number;
+  deskBeat: string;
+  contactRole: string;
+  pitchTitle: string;
+  pitchBody: string;
+  broadcastScript?: string;
+  status: 'draft' | 'pending_approval' | 'approved' | 'sent' | 'rejected';
+  resolutionNote?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface VaultedApiKeyDoc {
+  id: string;
+  ownerId: string;
+  workspaceId: string;
+  provider: string;
+  label: string;
+  maskedPreview: string;
+  ciphertext: string;
+  iv: string;
+  authTag: string;
+  algorithm: 'AES-256-GCM';
+  status: 'active' | 'revoked';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface AgentPodSpec {
   id: PodId;
   index: string;
@@ -195,7 +363,7 @@ export const AGENT_PODS: AgentPodSpec[] = [
     subtitle: 'Video scripting, visual direction, voiceover, and compliance review',
     serverRole: 'Render Server',
     agents: [
-      { name: 'Video Maker', responsibility: 'Writes 45-60s vertical video scripts with hook, retention beats, and CTA', defaultChannel: 'TikTok' },
+      { name: 'Video Maker', responsibility: 'Writes 45-60s playable video scripts with hook, retention beats, and CTA', defaultChannel: 'TikTok' },
       { name: 'Graphic Designer', responsibility: 'Produces carousel layouts, visual art direction, and thumbnail concepts', defaultChannel: 'Instagram' },
       { name: 'Voiceover', responsibility: 'Generates paced narration scripts with cadence and emphasis cues', defaultChannel: 'YouTube' },
       { name: 'Editor', responsibility: 'Tightens pacing, trims filler, and adds retention pattern interrupts', defaultChannel: 'YouTube' },
@@ -209,11 +377,11 @@ export const AGENT_PODS: AgentPodSpec[] = [
     subtitle: 'Multi-channel publishing, comment triage, and live escalation',
     serverRole: 'Agent Server',
     agents: [
-      { name: 'Scheduler', responsibility: 'Maps optimal release windows across all active social channels', defaultChannel: 'LinkedIn' },
+      { name: 'Scheduler', responsibility: 'Maps optimal release windows across social, Etsy, Shopify, and local media', defaultChannel: 'LinkedIn' },
       { name: 'Short-Form Poster', responsibility: 'Packages hooks, captions, and tags for TikTok, Reels, and Shorts', defaultChannel: 'TikTok' },
       { name: 'Long-Form Poster', responsibility: 'Publishes deep-dive YouTube descriptions and LinkedIn articles', defaultChannel: 'YouTube' },
       { name: 'Comment & DM Agent', responsibility: 'Replies to routine comments and qualifies inbound DMs 24/7', defaultChannel: 'Instagram' },
-      { name: 'Escalation', responsibility: 'Routes angry comments, human requests, and viral spikes to Approval Desk', defaultChannel: 'LinkedIn' },
+      { name: 'Escalation', responsibility: 'Routes angry comments, human requests, and budget spikes to Approval Desk', defaultChannel: 'LinkedIn' },
     ],
   },
   {
@@ -262,12 +430,12 @@ export const AGENT_PODS: AgentPodSpec[] = [
     id: 'analytics',
     index: '07',
     name: 'The Analytics Loop',
-    subtitle: 'Attribution, revenue tracking, and recursive strategy optimization',
+    subtitle: 'ROAS attribution, budget governance, and recursive strategy optimization',
     serverRole: 'Signal Server',
     agents: [
       { name: 'Post Analyst', responsibility: 'Measures watch time, saves, and share velocity per content hook', defaultChannel: 'TikTok' },
       { name: 'Call Tracker', responsibility: 'Connects booked discovery calls back to originating touchpoints', defaultChannel: 'Website' },
-      { name: 'Revenue Tracker', responsibility: 'Attributes closed revenue and retainer MRR by channel and offer', defaultChannel: 'Website' },
+      { name: 'Revenue Tracker', responsibility: 'Attributes closed revenue and tracks 4.35x+ ROAS benchmarks', defaultChannel: 'Website' },
       { name: 'Email Analyst', responsibility: 'Tracks open rates, reply sentiment, and unsubscribe anomalies', defaultChannel: 'Email' },
       { name: 'Loop Feeder', responsibility: 'Updates /reporting and feeds winning hooks back to Research & Content', defaultChannel: 'LinkedIn' },
     ],
@@ -283,14 +451,24 @@ export const TRIGGER_LABELS: Record<InterruptionTrigger, string> = {
   unlicensed_music: 'Unlicensed Music Warning',
   unsubscribe_spike: 'Unsubscribe Anomaly',
   credits_low: 'Credits Running Low',
+  paid_budget_gate: 'Paid-Ad Budget Gate',
+  local_media_pitch: 'Local Media Pitch Gate',
+  discount_offer_gate: 'Discount / Promo Gate',
+  competitor_alert: 'Competitor Threat Gate',
 };
 
 export const CHANNEL_LIST: ChannelName[] = [
+  'LinkedIn',
   'TikTok',
   'YouTube',
   'Instagram',
-  'LinkedIn',
+  'Search',
   'Email',
   'Website',
-  'Search',
+  'Etsy',
+  'Shopify',
+  'MetaAds',
+  'GoogleAds',
+  'LocalPrint',
+  'LocalTV',
 ];

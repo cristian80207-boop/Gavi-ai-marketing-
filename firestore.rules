@@ -65,7 +65,12 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'ownerId', 'companyName', 'parentCompany', 'autopilotEnabled',
-          'dailyBriefTime', 'creditsRemaining', 'createdAt', 'updatedAt'
+          'dailyBriefTime', 'creditsRemaining', 'businessModel', 'headquarters',
+          'serviceRadiusMiles', 'productsCatalog', 'icpSummary', 'brandVoiceSummary',
+          'brandPrimaryColor', 'brandAccentColor', 'onboardingCompleted',
+          'monthlyBudgetCap', 'dailyAdSpendLimit', 'targetRoas', 'maxCpa',
+          'hitlGatePaidAds', 'hitlGateLocalMedia', 'hitlGateDiscounts',
+          'createdAt', 'updatedAt'
         ]) &&
         data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
         data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
@@ -74,6 +79,22 @@ service cloud.firestore {
         data.dailyBriefTime is string && data.dailyBriefTime.size() >= 4 && data.dailyBriefTime.size() <= 10 &&
         data.dailyBriefTime.matches('^[0-9]{2}:[0-9]{2}$') &&
         data.creditsRemaining is number && data.creditsRemaining >= 0 && data.creditsRemaining <= 10000000 &&
+        (!('businessModel' in data) || (data.businessModel is string && data.businessModel.size() >= 1 && data.businessModel.size() <= 32 && data.businessModel in ['B2B_SAAS', 'ECOMMERCE_ETSY', 'ECOMMERCE_SHOPIFY', 'LOCAL_SERVICE'])) &&
+        (!('headquarters' in data) || (data.headquarters is string && data.headquarters.size() >= 1 && data.headquarters.size() <= 160)) &&
+        (!('serviceRadiusMiles' in data) || (data.serviceRadiusMiles is number && data.serviceRadiusMiles >= 0 && data.serviceRadiusMiles <= 5000)) &&
+        (!('productsCatalog' in data) || (data.productsCatalog is string && data.productsCatalog.size() <= 2000)) &&
+        (!('icpSummary' in data) || (data.icpSummary is string && data.icpSummary.size() <= 1500)) &&
+        (!('brandVoiceSummary' in data) || (data.brandVoiceSummary is string && data.brandVoiceSummary.size() <= 1500)) &&
+        (!('brandPrimaryColor' in data) || (data.brandPrimaryColor is string && data.brandPrimaryColor.size() == 7 && data.brandPrimaryColor.matches('^#[0-9a-fA-F]{6}$'))) &&
+        (!('brandAccentColor' in data) || (data.brandAccentColor is string && data.brandAccentColor.size() == 7 && data.brandAccentColor.matches('^#[0-9a-fA-F]{6}$'))) &&
+        (!('onboardingCompleted' in data) || data.onboardingCompleted is bool) &&
+        (!('monthlyBudgetCap' in data) || (data.monthlyBudgetCap is number && data.monthlyBudgetCap >= 0 && data.monthlyBudgetCap <= 10000000)) &&
+        (!('dailyAdSpendLimit' in data) || (data.dailyAdSpendLimit is number && data.dailyAdSpendLimit >= 0 && data.dailyAdSpendLimit <= 1000000)) &&
+        (!('targetRoas' in data) || (data.targetRoas is number && data.targetRoas >= 0.5 && data.targetRoas <= 50)) &&
+        (!('maxCpa' in data) || (data.maxCpa is number && data.maxCpa >= 1 && data.maxCpa <= 100000)) &&
+        (!('hitlGatePaidAds' in data) || data.hitlGatePaidAds is bool) &&
+        (!('hitlGateLocalMedia' in data) || data.hitlGateLocalMedia is bool) &&
+        (!('hitlGateDiscounts' in data) || data.hitlGateDiscounts is bool) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -122,7 +143,8 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'ownerId', 'workspaceId', 'podId', 'agentName', 'channel',
-          'format', 'title', 'body', 'cta', 'status', 'scheduledFor', 'createdAt', 'updatedAt'
+          'format', 'title', 'body', 'cta', 'mediaType', 'mediaDurationSec',
+          'hitlApprovedBy', 'status', 'scheduledFor', 'createdAt', 'updatedAt'
         ]) &&
         data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
         data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId) &&
@@ -130,11 +152,17 @@ service cloud.firestore {
         data.podId in ['research', 'creative', 'distribution', 'email', 'leads', 'search', 'analytics'] &&
         data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 100 &&
         data.channel is string && data.channel.size() >= 1 && data.channel.size() <= 32 &&
-        data.channel in ['TikTok', 'YouTube', 'Instagram', 'LinkedIn', 'Email', 'Website', 'Search'] &&
+        data.channel in [
+          'TikTok', 'YouTube', 'Instagram', 'LinkedIn', 'Email', 'Website', 'Search',
+          'Etsy', 'Shopify', 'MetaAds', 'GoogleAds', 'LocalPrint', 'LocalTV'
+        ] &&
         data.format is string && data.format.size() >= 1 && data.format.size() <= 80 &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
         data.body is string && data.body.size() >= 1 && data.body.size() <= 12000 &&
         (!('cta' in data) || (data.cta is string && data.cta.size() <= 300)) &&
+        (!('mediaType' in data) || (data.mediaType is string && data.mediaType.size() >= 1 && data.mediaType.size() <= 24 && data.mediaType in ['video', 'audio', 'visual', 'article', 'social', 'print_tv'])) &&
+        (!('mediaDurationSec' in data) || (data.mediaDurationSec is number && data.mediaDurationSec >= 0 && data.mediaDurationSec <= 600)) &&
+        (!('hitlApprovedBy' in data) || (data.hitlApprovedBy is string && data.hitlApprovedBy.size() <= 180)) &&
         data.status is string && data.status.size() >= 1 && data.status.size() <= 32 &&
         data.status in ['draft', 'pending_approval', 'scheduled', 'published', 'rejected'] &&
         (!('scheduledFor' in data) || (data.scheduledFor is string && data.scheduledFor.size() <= 64)) &&
@@ -157,7 +185,8 @@ service cloud.firestore {
         data.triggerType is string && data.triggerType.size() >= 1 && data.triggerType.size() <= 40 &&
         data.triggerType in [
           'customer_wants_person', 'angry_comment', 'risky_claim', 'post_viral',
-          'hot_lead', 'unlicensed_music', 'unsubscribe_spike', 'credits_low'
+          'hot_lead', 'unlicensed_music', 'unsubscribe_spike', 'credits_low',
+          'paid_budget_gate', 'local_media_pitch', 'discount_offer_gate', 'competitor_alert'
         ] &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
         data.context is string && data.context.size() >= 1 && data.context.size() <= 4000 &&
@@ -227,6 +256,144 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidCompetitor(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'name', 'domain', 'positioningScore', 'velocityScore',
+          'paidEfficiency', 'organicVelocity', 'brandAuthority', 'offerClarity',
+          'localReach', 'seoShare', 'threatLevel', 'keyDifferentiator', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'name', 'domain', 'positioningScore', 'velocityScore',
+          'paidEfficiency', 'organicVelocity', 'brandAuthority', 'offerClarity',
+          'localReach', 'seoShare', 'threatLevel', 'keyDifferentiator', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.domain is string && data.domain.size() >= 1 && data.domain.size() <= 160 &&
+        data.positioningScore is number && data.positioningScore >= 0 && data.positioningScore <= 100 &&
+        data.velocityScore is number && data.velocityScore >= 0 && data.velocityScore <= 100 &&
+        data.paidEfficiency is number && data.paidEfficiency >= 0 && data.paidEfficiency <= 100 &&
+        data.organicVelocity is number && data.organicVelocity >= 0 && data.organicVelocity <= 100 &&
+        data.brandAuthority is number && data.brandAuthority >= 0 && data.brandAuthority <= 100 &&
+        data.offerClarity is number && data.offerClarity >= 0 && data.offerClarity <= 100 &&
+        data.localReach is number && data.localReach >= 0 && data.localReach <= 100 &&
+        data.seoShare is number && data.seoShare >= 0 && data.seoShare <= 100 &&
+        data.threatLevel is string && data.threatLevel.size() >= 1 && data.threatLevel.size() <= 16 &&
+        data.threatLevel in ['high', 'medium', 'low'] &&
+        data.keyDifferentiator is string && data.keyDifferentiator.size() >= 1 && data.keyDifferentiator.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMarketSignal(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'source', 'category', 'title', 'summary',
+          'impactScore', 'severity', 'actioned', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'source', 'category', 'title', 'summary',
+          'impactScore', 'severity', 'actioned', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId) &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 80 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 32 &&
+        data.category in ['competitor_move', 'roas_anomaly', 'regional_news', 'keyword_shift', 'viral_hook'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+        data.impactScore is number && data.impactScore >= 0 && data.impactScore <= 100 &&
+        data.severity is string && data.severity.size() >= 1 && data.severity.size() <= 16 &&
+        data.severity in ['high', 'medium', 'low'] &&
+        data.actioned is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCampaign(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'name', 'channel', 'status', 'dailyCap',
+          'spend', 'attributedRevenue', 'roas', 'targetRoas', 'conversions',
+          'hitlGateStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'name', 'channel', 'status', 'dailyCap',
+          'spend', 'attributedRevenue', 'roas', 'targetRoas', 'conversions',
+          'hitlGateStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.channel is string && data.channel.size() >= 1 && data.channel.size() <= 64 &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 24 &&
+        data.status in ['active', 'paused_hitl', 'paused_budget', 'completed'] &&
+        data.dailyCap is number && data.dailyCap >= 0 && data.dailyCap <= 1000000 &&
+        data.spend is number && data.spend >= 0 && data.spend <= 100000000 &&
+        data.attributedRevenue is number && data.attributedRevenue >= 0 && data.attributedRevenue <= 1000000000 &&
+        data.roas is number && data.roas >= 0 && data.roas <= 500 &&
+        data.targetRoas is number && data.targetRoas >= 0.5 && data.targetRoas <= 50 &&
+        data.conversions is number && data.conversions >= 0 && data.conversions <= 10000000 &&
+        data.hitlGateStatus is string && data.hitlGateStatus.size() >= 1 && data.hitlGateStatus.size() <= 24 &&
+        data.hitlGateStatus in ['approved', 'pending_gate'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMediaOutreach(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'outletName', 'outletType', 'regionLabel',
+          'distanceMiles', 'deskBeat', 'contactRole', 'pitchTitle', 'pitchBody',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'outletName', 'outletType', 'regionLabel',
+          'distanceMiles', 'deskBeat', 'contactRole', 'pitchTitle', 'pitchBody',
+          'broadcastScript', 'status', 'resolutionNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId) &&
+        data.outletName is string && data.outletName.size() >= 1 && data.outletName.size() <= 160 &&
+        data.outletType is string && data.outletType.size() >= 1 && data.outletType.size() <= 24 &&
+        data.outletType in ['newspaper', 'television'] &&
+        data.regionLabel is string && data.regionLabel.size() >= 1 && data.regionLabel.size() <= 120 &&
+        data.distanceMiles is number && data.distanceMiles >= 0 && data.distanceMiles <= 5000 &&
+        data.deskBeat is string && data.deskBeat.size() >= 1 && data.deskBeat.size() <= 120 &&
+        data.contactRole is string && data.contactRole.size() >= 1 && data.contactRole.size() <= 120 &&
+        data.pitchTitle is string && data.pitchTitle.size() >= 1 && data.pitchTitle.size() <= 200 &&
+        data.pitchBody is string && data.pitchBody.size() >= 1 && data.pitchBody.size() <= 8000 &&
+        (!('broadcastScript' in data) || (data.broadcastScript is string && data.broadcastScript.size() <= 8000)) &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 24 &&
+        data.status in ['draft', 'pending_approval', 'approved', 'sent', 'rejected'] &&
+        (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVaultKey(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId', 'workspaceId', 'provider', 'label', 'maskedPreview',
+          'ciphertext', 'iv', 'authTag', 'algorithm', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'workspaceId', 'provider', 'label', 'maskedPreview',
+          'ciphertext', 'iv', 'authTag', 'algorithm', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.workspaceId is string && data.workspaceId == workspaceId && isValidId(data.workspaceId) &&
+        data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 80 &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+        data.maskedPreview is string && data.maskedPreview.size() >= 4 && data.maskedPreview.size() <= 64 &&
+        data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 4096 &&
+        data.iv is string && data.iv.size() >= 8 && data.iv.size() <= 128 &&
+        data.authTag is string && data.authTag.size() >= 8 && data.authTag.size() <= 128 &&
+        data.algorithm is string && data.algorithm.size() >= 1 && data.algorithm.size() <= 24 &&
+        data.algorithm == 'AES-256-GCM' &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 16 &&
+        data.status in ['active', 'revoked'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // Collection Rules
     // =========================================================================
@@ -247,7 +414,10 @@ service cloud.firestore {
     }
 
     match /workspaces/{workspaceId} {
-      allow get: if isValidId(workspaceId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow get: if isValidId(workspaceId) && isVerified() && (
+        (resource == null && workspaceId == 'ws_' + request.auth.uid) ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
       allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
       allow create: if isValidId(workspaceId) && isVerified() &&
         isValidWorkspace(incoming()) &&
@@ -261,12 +431,21 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           incoming().diff(existing()).affectedKeys().hasOnly(['autopilotEnabled', 'dailyBriefTime', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'parentCompany', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['creditsRemaining', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['creditsRemaining', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyName', 'parentCompany', 'businessModel', 'headquarters', 'serviceRadiusMiles',
+            'productsCatalog', 'icpSummary', 'brandVoiceSummary', 'brandPrimaryColor',
+            'brandAccentColor', 'onboardingCompleted', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'monthlyBudgetCap', 'dailyAdSpendLimit', 'targetRoas', 'maxCpa',
+            'hitlGatePaidAds', 'hitlGateLocalMedia', 'hitlGateDiscounts', 'updatedAt'
+          ])
         );
       allow delete: if isValidId(workspaceId) && isVerified() && existing().ownerId == request.auth.uid;
 
       match /knowledgeFiles/{fileId} {
-        allow get: if isValidId(workspaceId) && isValidId(fileId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(workspaceId) && isValidId(fileId) && isWorkspaceOwner(workspaceId) && (resource == null || existing().ownerId == request.auth.uid);
         allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
         allow create: if isValidId(workspaceId) && isValidId(fileId) &&
           isValidKnowledgeFile(incoming(), workspaceId) &&
@@ -324,6 +503,7 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           !(existing().status in ['published', 'rejected']) && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'scheduledFor', 'hitlApprovedBy', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'scheduledFor', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'cta', 'updatedAt'])
           );
@@ -377,7 +557,7 @@ service cloud.firestore {
       }
 
       match /morningBriefs/{briefId} {
-        allow get: if isValidId(workspaceId) && isValidId(briefId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(workspaceId) && isValidId(briefId) && isWorkspaceOwner(workspaceId) && (resource == null || existing().ownerId == request.auth.uid);
         allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
         allow create: if isValidId(workspaceId) && isValidId(briefId) &&
           isValidMorningBrief(incoming(), workspaceId) &&
@@ -398,6 +578,119 @@ service cloud.firestore {
             'waitingOnYou', 'markdownContent', 'updatedAt'
           ]);
         allow delete: if isValidId(workspaceId) && isValidId(briefId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /competitors/{competitorId} {
+        allow get: if isValidId(workspaceId) && isValidId(competitorId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(workspaceId) && isValidId(competitorId) &&
+          isValidCompetitor(incoming(), workspaceId) &&
+          isWorkspaceOwner(workspaceId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId) && isValidId(competitorId) &&
+          isValidCompetitor(incoming(), workspaceId) &&
+          isWorkspaceOwner(workspaceId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'domain', 'positioningScore', 'velocityScore', 'paidEfficiency',
+            'organicVelocity', 'brandAuthority', 'offerClarity', 'localReach',
+            'seoShare', 'threatLevel', 'keyDifferentiator', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(competitorId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /marketSignals/{signalId} {
+        allow get: if isValidId(workspaceId) && isValidId(signalId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(workspaceId) && isValidId(signalId) &&
+          isValidMarketSignal(incoming(), workspaceId) &&
+          isWorkspaceOwner(workspaceId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId) && isValidId(signalId) &&
+          isValidMarketSignal(incoming(), workspaceId) &&
+          isWorkspaceOwner(workspaceId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['actioned', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(signalId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /campaigns/{campaignId} {
+        allow get: if isValidId(workspaceId) && isValidId(campaignId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(workspaceId) && isValidId(campaignId) &&
+          isValidCampaign(incoming(), workspaceId) &&
+          isWorkspaceOwner(workspaceId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId) && isValidId(campaignId) &&
+          isValidCampaign(incoming(), workspaceId) &&
+          isWorkspaceOwner(workspaceId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          existing().status != 'completed' && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'hitlGateStatus', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['dailyCap', 'targetRoas', 'hitlGateStatus', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['spend', 'attributedRevenue', 'roas', 'conversions', 'updatedAt'])
+          );
+        allow delete: if isValidId(workspaceId) && isValidId(campaignId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /mediaOutreach/{outreachId} {
+        allow get: if isValidId(workspaceId) && isValidId(outreachId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(workspaceId) && isValidId(outreachId) &&
+          isValidMediaOutreach(incoming(), workspaceId) &&
+          isWorkspaceOwner(workspaceId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId) && isValidId(outreachId) &&
+          isValidMediaOutreach(incoming(), workspaceId) &&
+          isWorkspaceOwner(workspaceId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          !(existing().status in ['sent', 'rejected']) && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['pitchTitle', 'pitchBody', 'broadcastScript', 'updatedAt'])
+          );
+        allow delete: if isValidId(workspaceId) && isValidId(outreachId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /vaultKeys/{keyId} {
+        allow get: if isValidId(workspaceId) && isValidId(keyId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(workspaceId) && isValidId(keyId) &&
+          isValidVaultKey(incoming(), workspaceId) &&
+          isWorkspaceOwner(workspaceId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId) && isValidId(keyId) &&
+          isValidVaultKey(incoming(), workspaceId) &&
+          isWorkspaceOwner(workspaceId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().provider == existing().provider &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          existing().status == 'active' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(keyId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
       }
     }
   }
